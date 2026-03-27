@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solana Scout — AI Powered</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#050709; --bg2:#080c10; --bg3:#0c1118;
+  --b1:#131e2a; --b2:#1a2a3a;
+  --g:#00ff88;  --g3:#008844; --g4:rgba(0,255,136,.1);
+  --am:#f7b731; --am2:rgba(247,183,49,.12);
+  --rd:#ff4757; --rd2:rgba(255,71,87,.12);
+  --tx:#9ab8cc; --tx2:#3d5a70; --tx3:#1e3245;
+  --mono:'JetBrains Mono',monospace; --disp:'Syne',sans-serif;
+}
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--tx); font-family:var(--mono); min-height:100vh; }
+body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,136,.006) 2px,rgba(0,255,136,.006) 4px); pointer-events:none; z-index:9999; }
+
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:0 20px; height:50px; background:var(--bg2); border-bottom:1px solid var(--b1); position:sticky; top:0; z-index:200; }
+.brand { display:flex; align-items:center; gap:10px; }
+.bicon { width:28px; height:28px; border:1px solid var(--g3); border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--g); background:var(--g4); }
+.bname { font-family:var(--disp); font-size:14px; font-weight:800; color:var(--g); letter-spacing:.05em; }
+.bsub  { font-size:8px; color:var(--tx2); letter-spacing:.14em; text-transform:uppercase; }
+.tr    { display:flex; align-items:center; gap:14px; }
+.badge { display:flex; align-items:center; gap:5px; font-size:9px; letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:2px; border:1px solid; transition:all .3s; }
+.badge.off  { color:var(--tx2); border-color:var(--b2); }
+.badge.scan { color:var(--am); border-color:var(--am); background:var(--am2); }
+.badge.live { color:var(--g);  border-color:var(--g3); background:var(--g4); }
+.ldot { width:5px; height:5px; border-radius:50%; background:currentColor; }
+.badge.live .ldot, .badge.scan .ldot { animation:blink 1.2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+#clock { font-size:11px; color:var(--tx2); }
+
+.layout { display:grid; grid-template-columns:230px 1fr; height:calc(100vh - 50px); }
+
+.sidebar { background:var(--bg2); border-right:1px solid var(--b1); padding:14px 0; overflow-y:auto; }
+.sidebar::-webkit-scrollbar { width:2px; }
+.sidebar::-webkit-scrollbar-thumb { background:var(--b2); }
+.sbs { padding:0 13px; margin-bottom:18px; }
+.sbl { font-size:8px; color:var(--tx3); letter-spacing:.16em; text-transform:uppercase; margin-bottom:8px; padding-bottom:4px; border-bottom:1px solid var(--b1); }
+
+.btn-main { width:100%; padding:10px 0; background:transparent; border:1px solid var(--g); color:var(--g); font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; border-radius:3px; position:relative; overflow:hidden; transition:color .15s; margin-bottom:6px; }
+.btn-main::before { content:''; position:absolute; inset:0; background:var(--g); opacity:0; transition:opacity .15s; }
+.btn-main:hover { color:var(--bg); }
+.btn-main:hover::before { opacity:1; }
+.btn-main span { position:relative; z-index:1; }
+.btn-main:disabled { opacity:.4; cursor:not-allowed; }
+.btn-main:disabled:hover { color:var(--g); }
+.btn-main:disabled:hover::before { opacity:0; }
+
+.btn-sm { width:100%; padding:7px 0; background:transparent; border:1px solid var(--b2); color:var(--tx2); font-family:var(--mono); font-size:10px; letter-spacing:.07em; cursor:pointer; border-radius:3px; transition:all .15s; margin-bottom:4px; }
+.btn-sm:hover { border-color:var(--am); color:var(--am); }
+
+.fg { margin-bottom:10px; }
+.fg label { font-size:9px; color:var(--tx2); display:block; margin-bottom:4px; }
+select { width:100%; background:var(--bg3); border:1px solid var(--b2); color:var(--tx); font-family:var(--mono); font-size:11px; padding:6px 9px; border-radius:3px; outline:none; appearance:none; -webkit-appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%233d5a70'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 8px center; cursor:pointer; }
+option { background:#0a0e11; }
+
+.srow { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--b1); font-size:11px; }
+.srow:last-child { border-bottom:none; }
+.sl { color:var(--tx2); font-size:9px; }
+.sv { font-weight:600; color:var(--g); }
+.sv.am { color:var(--am); }
+.sv.sm { font-size:9px; color:var(--tx2); }
+
+.rbar  { height:3px; background:var(--b1); border-radius:2px; margin-top:8px; overflow:hidden; }
+.rfill { height:100%; background:var(--g3); border-radius:2px; transition:width 1s linear; }
+
+.info-box { background:var(--bg3); border:1px solid var(--b2); border-left:2px solid var(--g3); border-radius:3px; padding:9px 10px; font-size:9px; color:var(--tx2); line-height:1.8; margin-top:8px; }
+.info-box .ok { color:var(--g); }
+
+.content { display:flex; flex-direction:column; height:calc(100vh - 50px); overflow:hidden; }
+
+.statsbar { display:grid; grid-template-columns:repeat(5,1fr); border-bottom:1px solid var(--b1); flex-shrink:0; }
+.stc { padding:11px 15px; border-right:1px solid var(--b1); }
+.stc:last-child { border-right:none; }
+.stcl { font-size:8px; color:var(--tx3); letter-spacing:.12em; text-transform:uppercase; margin-bottom:4px; }
+.stcv { font-size:17px; font-weight:800; font-family:var(--disp); color:var(--g); line-height:1; }
+.stcs { font-size:8px; color:var(--tx2); margin-top:2px; }
+
+.tabbar { display:flex; border-bottom:1px solid var(--b1); background:var(--bg2); flex-shrink:0; }
+.tab { font-size:9px; padding:10px 15px; border:none; background:transparent; color:var(--tx2); cursor:pointer; font-family:var(--mono); letter-spacing:.09em; text-transform:uppercase; border-bottom:2px solid transparent; margin-bottom:-1px; transition:all .15s; }
+.tab:hover { color:var(--tx); }
+.tab.on { color:var(--g); border-bottom-color:var(--g); }
+.tcnt { font-size:8px; padding:1px 5px; background:var(--g4); border:1px solid var(--g3); border-radius:2px; color:var(--g); margin-left:5px; }
+
+.tblbar { display:flex; align-items:center; justify-content:space-between; padding:8px 16px; border-bottom:1px solid var(--b1); background:var(--bg2); flex-shrink:0; }
+.tblt { font-size:9px; color:var(--tx2); letter-spacing:.09em; text-transform:uppercase; }
+.cntb { font-size:8px; padding:2px 7px; background:var(--g4); border:1px solid var(--g3); border-radius:2px; color:var(--g); margin-left:6px; display:none; }
+.sortw { display:flex; gap:3px; }
+.sorb { font-size:9px; padding:3px 8px; border:1px solid var(--b2); border-radius:2px; background:transparent; color:var(--tx2); cursor:pointer; font-family:var(--mono); transition:all .15s; }
+.sorb:hover { border-color:var(--g3); color:var(--g); }
+.sorb.on { border-color:var(--g); color:var(--g); background:var(--g4); }
+
+.cols { display:grid; grid-template-columns:2.4fr 80px 110px 100px 90px 130px; align-items:center; }
+.thead .cols { padding:5px 16px; border-bottom:1px solid var(--b1); background:var(--bg2); }
+.th { font-size:8px; color:var(--tx3); letter-spacing:.1em; text-transform:uppercase; }
+
+.tscroll { overflow-y:auto; flex:1; }
+.tscroll::-webkit-scrollbar { width:3px; }
+.tscroll::-webkit-scrollbar-thumb { background:var(--b2); }
+
+.trow { padding:9px 16px; border-bottom:1px solid var(--b1); cursor:pointer; transition:background .1s; }
+.trow:hover { background:var(--bg2); }
+.trow.sel { background:rgba(0,255,136,.04); border-left:2px solid var(--g); }
+
+.tokw { display:flex; align-items:center; gap:9px; }
+.tokav { width:32px; height:32px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; border:1px solid; overflow:hidden; position:relative; }
+.tokav .ini { position:relative; z-index:1; }
+.tname { font-size:12px; font-weight:500; color:var(--tx); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tsym  { font-size:9px; color:var(--tx2); margin-top:1px; }
+.tsrc  { font-size:8px; color:var(--tx3); margin-top:1px; }
+
+.bdg  { font-size:8px; padding:2px 6px; border-radius:2px; font-weight:700; letter-spacing:.04em; border:1px solid; white-space:nowrap; }
+.bhot { color:var(--am); border-color:var(--am); background:var(--am2); }
+.bnew { color:var(--g);  border-color:var(--g3); background:var(--g4); }
+.bwrn { color:var(--rd); border-color:var(--rd); background:var(--rd2); }
+.bwt  { color:var(--tx2); border-color:var(--b2); }
+
+.cv   { font-size:11px; }
+.cv.g { color:var(--g); }
+.cup  { color:var(--g); }
+.cdn  { color:var(--rd); }
+.cv.dm { color:var(--tx2); font-size:10px; }
+
+.scw  { display:flex; align-items:center; gap:4px; }
+.scbg { flex:1; height:3px; background:var(--b1); border-radius:2px; overflow:hidden; }
+.scf  { height:100%; border-radius:2px; }
+.scn  { font-size:10px; font-weight:700; min-width:22px; text-align:right; }
+
+.detail { flex-shrink:0; background:var(--bg2); border-top:1px solid var(--b1); padding:14px; display:none; max-height:55vh; overflow-y:auto; }
+.detail.on { display:block; }
+.detail::-webkit-scrollbar { width:3px; }
+.detail::-webkit-scrollbar-thumb { background:var(--b2); }
+.dptop { display:flex; align-items:flex-start; gap:12px; padding-bottom:11px; border-bottom:1px solid var(--b1); margin-bottom:11px; }
+.dpav  { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; flex-shrink:0; border:1px solid; }
+.dpname { font-family:var(--disp); font-size:15px; font-weight:800; color:var(--g); }
+.dpmeta { font-size:10px; color:var(--tx2); margin-top:3px; line-height:1.7; }
+.dpgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+.dpst { background:var(--bg3); border:1px solid var(--b1); border-radius:3px; padding:7px 9px; }
+.dpsl { font-size:8px; color:var(--tx3); letter-spacing:.1em; text-transform:uppercase; margin-bottom:3px; }
+.dpsv { font-size:13px; font-weight:700; font-family:var(--disp); }
+.dprow { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+.dpsec { font-size:8px; color:var(--tx3); letter-spacing:.12em; text-transform:uppercase; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid var(--b1); }
+.siglist { list-style:none; }
+.siglist li { display:flex; align-items:flex-start; gap:6px; font-size:10px; color:var(--tx2); padding:3px 0; line-height:1.5; }
+.sdot { width:5px; height:5px; border-radius:50%; flex-shrink:0; margin-top:3px; }
+.sg { background:var(--g); } .sr { background:var(--rd); } .sy { background:var(--am); }
+.aibox { background:var(--bg3); border:1px solid var(--b1); border-left:2px solid var(--g3); border-radius:3px; padding:9px 11px; font-size:10px; color:var(--tx2); line-height:1.7; margin-bottom:10px; }
+.aibox strong { color:var(--g); font-weight:600; }
+.dpacts { display:flex; gap:6px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--b1); }
+.dpa { font-size:9px; padding:5px 11px; border:1px solid var(--b2); border-radius:2px; background:transparent; color:var(--tx2); cursor:pointer; font-family:var(--mono); letter-spacing:.05em; text-decoration:none; display:inline-block; transition:all .15s; }
+.dpa:hover { border-color:var(--g3); color:var(--g); }
+.dpa.pri { border-color:var(--g); color:var(--g); background:var(--g4); }
+
+.state-box { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:50px 30px; text-align:center; gap:14px; }
+.state-ico { font-size:22px; color:var(--tx3); }
+.state-txt { font-size:11px; color:var(--tx2); line-height:1.9; }
+.state-txt em { color:var(--g); font-style:normal; }
+
+/* streaming output */
+.stream-box { padding:16px; font-size:12px; color:var(--tx2); line-height:1.9; white-space:pre-wrap; }
+.stream-token { color:var(--tx); }
+
+.bars { display:flex; align-items:flex-end; gap:4px; height:32px; }
+.bar  { width:4px; background:var(--g); border-radius:2px; animation:ba 1.2s ease-in-out infinite; }
+.bar:nth-child(1){animation-delay:0s} .bar:nth-child(2){animation-delay:.1s}
+.bar:nth-child(3){animation-delay:.2s} .bar:nth-child(4){animation-delay:.3s}
+.bar:nth-child(5){animation-delay:.4s} .bar:nth-child(6){animation-delay:.3s}
+.bar:nth-child(7){animation-delay:.2s} .bar:nth-child(8){animation-delay:.1s}
+@keyframes ba { 0%,100%{height:6px;opacity:.3} 50%{height:28px;opacity:1} }
+
+.term { border-top:1px solid var(--b1); background:var(--bg2); padding:7px 16px; display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.tpfx { font-size:9px; color:var(--g3); }
+.ttxt { font-size:9px; color:var(--tx2); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tcur { width:6px; height:10px; background:var(--g); display:inline-block; animation:cur .9s step-end infinite; }
+@keyframes cur { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.p0{background:#001a10;border-color:#004422;color:#00ff88}
+.p1{background:#0d1500;border-color:#3d5a00;color:#8fff00}
+.p2{background:#00101a;border-color:#003d6b;color:#3d9eff}
+.p3{background:#1a0d00;border-color:#6b3d00;color:#f7b731}
+.p4{background:#100018;border-color:#5c0099;color:#a855f7}
+.p5{background:#001818;border-color:#005555;color:#00d4d4}
+.p6{background:#1a0010;border-color:#6b0040;color:#ff60c0}
+.p7{background:#150800;border-color:#6b2d00;color:#ff8c30}
+
+@media(max-width:900px) {
+  .layout { grid-template-columns:1fr; height:auto; }
+  .statsbar { grid-template-columns:repeat(3,1fr); }
+  .cols { grid-template-columns:2fr 80px 110px 130px; }
+}
+@media(max-width:600px) {
+  .statsbar { grid-template-columns:repeat(2,1fr); }
+  .cols { grid-template-columns:2fr 80px 130px; }
+  .dpgrid { grid-template-columns:repeat(2,1fr); }
+  .dprow  { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="bicon">◈</div>
+    <div><div class="bname">SOLANA SCOUT</div><div class="bsub">Claude AI · Web Search · Nincs proxy</div></div>
+  </div>
+  <div class="tr">
+    <div class="badge off" id="badge"><div class="ldot"></div><span id="badgeTxt">OFFLINE</span></div>
+    <div id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sbs">
+      <div class="sbl">Szkennelés</div>
+      <button class="btn-main" id="scanBtn" onclick="doScan()"><span id="scanTxt">▶ SZKENNELÉS</span></button>
+      <button class="btn-sm" onclick="clearAll()">✕ Lista törlése</button>
+      <div class="fg" style="margin-top:8px">
+        <label>AUTO-FRISSÍTÉS</label>
+        <select id="autoRef" onchange="setupAuto()">
+          <option value="0">Kikapcsolva</option>
+          <option value="120" selected>2 perc</option>
+          <option value="300">5 perc</option>
+          <option value="600">10 perc</option>
+        </select>
+        <div class="rbar"><div class="rfill" id="rfill" style="width:100%"></div></div>
+      </div>
+      <div class="info-box">
+        <span class="ok">✓ Nincs proxy szerver</span><br>
+        <span class="ok">✓ Nincs Node.js</span><br>
+        <span class="ok">✓ Nincs API kulcs</span><br>
+        <span class="ok">✓ Fájlból megnyitható</span><br>
+        Az adatokat Claude AI keresi meg<br>
+        web search segítségével.
+      </div>
+    </div>
+
+    <div class="sbs">
+      <div class="sbl">Szűrők</div>
+      <div class="fg">
+        <label>FÓKUSZ</label>
+        <select id="fFocus">
+          <option value="trending">Trending Solana tokenek</option>
+          <option value="new">Új listák (7 nap)</option>
+          <option value="meme">Meme coinok</option>
+          <option value="defi">DeFi projektek</option>
+          <option value="gainers">Legjobb 24h emelkedők</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>MENNYISÉG</label>
+        <select id="fCount">
+          <option value="10">10 token</option>
+          <option value="20" selected>20 token</option>
+          <option value="30">30 token</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sbs">
+      <div class="sbl">Statisztikák</div>
+      <div class="srow"><span class="sl">Talált tokenek</span><span class="sv" id="st0">–</span></div>
+      <div class="srow"><span class="sl">HOT (75+)</span><span class="sv am" id="st1">–</span></div>
+      <div class="srow"><span class="sl">Átlag scout pont</span><span class="sv" id="st2">–</span></div>
+      <div class="srow"><span class="sl">Utolsó frissítés</span><span class="sv sm" id="st3">–</span></div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+    <div class="statsbar">
+      <div class="stc"><div class="stcl">Tokenek</div><div class="stcv" id="sv0">–</div><div class="stcs">találva</div></div>
+      <div class="stc"><div class="stcl">Legjobb</div><div class="stcv" id="sv1" style="font-size:13px;color:var(--am)">–</div><div class="stcs" id="sv1b">–</div></div>
+      <div class="stc"><div class="stcl">Avg scout pont</div><div class="stcv" id="sv2">–</div><div class="stcs">0–100</div></div>
+      <div class="stc"><div class="stcl">HOT tokenek</div><div class="stcv" id="sv3" style="color:var(--am)">–</div><div class="stcs">75+ pont</div></div>
+      <div class="stc"><div class="stcl">Legjobb 24h</div><div class="stcv" id="sv4" style="font-size:13px;color:var(--g)">–</div><div class="stcs" id="sv4b">–</div></div>
+    </div>
+
+    <div class="tabbar">
+      <button class="tab on" id="t1" onclick="switchTab('tok')">TOKENEK <span class="tcnt" id="tcTok">0</span></button>
+      <button class="tab" id="t2" onclick="switchTab('det')">AI ELEMZÉS <span class="tcnt" id="tcDet" style="background:var(--am2);border-color:var(--am);color:var(--am)">raw</span></button>
+    </div>
+
+    <!-- TOKENS TAB -->
+    <div id="tabTok" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+      <div class="tblbar">
+        <div style="display:flex;align-items:center">
+          <span class="tblt">Solana tokenek</span>
+          <span class="cntb" id="cntB">0</span>
+        </div>
+        <div class="sortw">
+          <button class="sorb on" onclick="doSort('score',this)">SCOUT</button>
+          <button class="sorb" onclick="doSort('chg',this)">24H VÁLTOZÁS</button>
+          <button class="sorb" onclick="doSort('mc',this)">MARKET CAP</button>
+          <button class="sorb" onclick="doSort('vol',this)">VOLUME</button>
+        </div>
+      </div>
+      <div class="thead">
+        <div class="cols" style="padding:5px 16px;border-bottom:1px solid var(--b1);background:var(--bg2)">
+          <div class="th">Token</div>
+          <div class="th">Signal</div>
+          <div class="th">Market cap</div>
+          <div class="th">24h változás</div>
+          <div class="th">Volume 24h</div>
+          <div class="th">Scout pont</div>
+        </div>
+      </div>
+      <div class="tscroll" id="tokList">
+        <div class="state-box" id="stBox">
+          <div class="state-ico">◈</div>
+          <div class="state-txt">
+            Ez a verzió <em>Claude AI web search</em>-t használ<br>
+            az adatok lekéréséhez — nincs szükség<br>
+            proxy-ra, Node.js-re vagy API kulcsra.<br><br>
+            Kattints a <em>▶ SZKENNELÉS</em> gombra.
+          </div>
+        </div>
+      </div>
+      <div class="detail" id="dp"></div>
+    </div>
+
+    <!-- RAW AI TAB -->
+    <div id="tabDet" style="display:none;flex:1;overflow-y:auto">
+      <div class="stream-box" id="rawOutput">Az AI válasza itt jelenik meg...</div>
+    </div>
+
+    <div class="term">
+      <span class="tpfx">AI://</span>
+      <span class="ttxt" id="termTxt">claude ai scout kész — kattints a szkennelésre</span>
+      <span class="tcur"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+let tokens = [], selIdx = -1, sortKey = 'score', scanning = false;
+let autoTimer = null, cdTimer = null, cdVal = 0;
+
+/* ── CLOCK ── */
+setInterval(() => {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('hu-HU');
+}, 1000);
+
+/* ── AUTO ── */
+function setupAuto() {
+  clearInterval(autoTimer); clearInterval(cdTimer);
+  document.getElementById('rfill').style.width = '100%';
+  const s = parseInt(document.getElementById('autoRef').value);
+  if (!s) return;
+  cdVal = s;
+  cdTimer = setInterval(() => {
+    cdVal--;
+    document.getElementById('rfill').style.width = Math.round(cdVal / s * 100) + '%';
+    if (cdVal <= 0) { cdVal = s; doScan(); }
+  }, 1000);
+}
+setTimeout(setupAuto, 500);
+
+/* ── TABS ── */
+function switchTab(t) {
+  document.getElementById('tabTok').style.display = t === 'tok' ? 'flex' : 'none';
+  document.getElementById('tabDet').style.display = t === 'det' ? 'flex' : 'none';
+  document.getElementById('t1').classList.toggle('on', t === 'tok');
+  document.getElementById('t2').classList.toggle('on', t === 'det');
+}
+
+/* ── BADGE ── */
+function setBadge(s, t) {
+  document.getElementById('badge').className = 'badge ' + s;
+  document.getElementById('badgeTxt').textContent = t;
+}
+
+/* ── SCAN ── */
+async function doScan() {
+  if (scanning) return;
+  scanning = true;
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanTxt').textContent = '■ KERESÉS...';
+  setBadge('scan', 'AI SCAN');
+  term('claude ai web search futtatása...');
+  showLoad();
+  document.getElementById('rawOutput').textContent = '';
+
+  const focus  = document.getElementById('fFocus').value;
+  const count  = document.getElementById('fCount').value;
+  const focusLabels = {
+    trending: 'legtrendibb Solana tokenek most',
+    new:      'újonnan listázott Solana tokenek az elmúlt 7 napban',
+    meme:     'legjobb Solana meme coinok most',
+    defi:     'legjobb Solana DeFi projektek most',
+    gainers:  'legjobban emelkedő Solana tokenek 24 órában',
+  };
+  const focusLabel = focusLabels[focus] || 'trending Solana tokenek';
+
+  const prompt = `Te egy kripto elemző vagy. Keress rá az aktuális ${focusLabel} adataira.
+
+Adj vissza pontosan ${count} Solana tokent JSON formátumban az alábbi struktúrával.
+FONTOS: Csak valid JSON tömböt adj vissza, semmi más szöveg előtte vagy utána.
+
+[
+  {
+    "name": "Token neve",
+    "symbol": "SZIMB",
+    "marketCap": 1234567,
+    "volume24h": 234567,
+    "priceChange24h": 12.5,
+    "price": 0.0234,
+    "category": "meme|defi|gaming|layer1|other",
+    "score": 75,
+    "signal": "hot|watch|risky|rug",
+    "reason": "1-2 mondatos magyarázat magyarul miért ígéretes vagy kockázatos",
+    "potential": "x2-x5|x5-x20|x20-x100|rug risk",
+    "coingeckoUrl": "https://www.coingecko.com/en/coins/token-id",
+    "twitterUrl": "https://twitter.com/search?q=%24SZIMB"
+  }
+]
+
+A score 0-100 közötti szám, változatos értékekkel (35-90 között).
+Használj valós, naprakész adatokat a web searchből.`;
+
+  try {
+    const raw = await callClaudeWithSearch(prompt);
+    document.getElementById('rawOutput').textContent = raw;
+
+    // Parse JSON
+    const m = raw.match(/\[[\s\S]*\]/);
+    if (!m) throw new Error('Nem sikerült JSON-t kinyerni az AI válaszból. Nézd meg az AI Elemzés tabot.');
+
+    tokens = JSON.parse(m[0]).map(t => ({
+      name:    t.name     || 'Unknown',
+      symbol:  (t.symbol  || '???').toUpperCase(),
+      mc:      t.marketCap     || 0,
+      vol:     t.volume24h     || 0,
+      chg24:   t.priceChange24h|| 0,
+      price:   t.price         || 0,
+      cat:     t.category      || 'other',
+      score:   t.score         || 50,
+      signal:  t.signal        || 'watch',
+      reason:  t.reason        || '',
+      pot:     t.potential     || 'x2-x5',
+      cgUrl:   t.coingeckoUrl  || `https://www.coingecko.com/en/coins/${t.name?.toLowerCase().replace(/\s+/g,'-')||''}`,
+      twUrl:   t.twitterUrl    || `https://twitter.com/search?q=%24${t.symbol}`,
+    }));
+
+    setBadge('live', 'LIVE');
+    set('st3', new Date().toLocaleTimeString('hu-HU'));
+    updateStats();
+    render();
+    term(`kész — ${tokens.length} token találva (claude ai web search)`);
+
+  } catch (e) {
+    setBadge('off', 'HIBA');
+    term('hiba: ' + e.message);
+    const sb = document.getElementById('stBox');
+    if (sb) {
+      sb.style.display = '';
+      sb.innerHTML = `<div class="state-ico">!</div><div class="state-txt"><span style="color:var(--rd)">Hiba: ${esc(e.message)}</span><br><br>Nézd meg az <em>AI Elemzés</em> tabot a részletekért,<br>majd próbáld újra.</div>`;
+    }
+  }
+
+  document.getElementById('scanBtn').disabled = false;
+  document.getElementById('scanTxt').textContent = '▶ SZKENNELÉS';
+  scanning = false;
+}
+
+/* ── CLAUDE API WITH WEB SEARCH ── */
+async function callClaudeWithSearch(prompt) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error('API hiba ' + resp.status + ': ' + (err.error?.message || resp.statusText));
+  }
+
+  const data = await resp.json();
+
+  // Collect all text from response (may include tool use results)
+  let fullText = '';
+  for (const block of (data.content || [])) {
+    if (block.type === 'text') fullText += block.text;
+  }
+
+  return fullText;
+}
+
+/* ── RENDER ── */
+function doSort(k, el) {
+  sortKey = k;
+  document.querySelectorAll('.sorb').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  render();
+}
+
+function getList() {
+  let list = [...tokens];
+  if (sortKey === 'score') list.sort((a,b) => b.score - a.score);
+  else if (sortKey === 'chg') list.sort((a,b) => b.chg24 - a.chg24);
+  else if (sortKey === 'mc')  list.sort((a,b) => b.mc - a.mc);
+  else if (sortKey === 'vol') list.sort((a,b) => b.vol - a.vol);
+  return list;
+}
+
+function render() {
+  const list = getList();
+  const cntB = document.getElementById('cntB');
+  if (cntB) { cntB.style.display = list.length ? 'inline' : 'none'; cntB.textContent = list.length + ' token'; }
+  set('tcTok', list.length);
+
+  const container = document.getElementById('tokList');
+  container.querySelectorAll('.trow').forEach(r => r.remove());
+  const sb = document.getElementById('stBox');
+
+  if (!list.length) {
+    if (sb) sb.style.display = '';
+    return;
+  }
+  if (sb) sb.style.display = 'none';
+
+  const frag = document.createDocumentFragment();
+  list.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.innerHTML = buildRow(t, i);
+    const row = div.firstElementChild;
+    if (row) { row.addEventListener('click', () => showDet(i, list)); frag.appendChild(row); }
+  });
+  container.appendChild(frag);
+}
+
+function buildRow(t, i) {
+  const pc = 'p' + (i % 8);
+  const sc = t.score || 0;
+  const scC = sc >= 75 ? 'var(--g)' : sc >= 55 ? 'var(--am)' : 'var(--tx2)';
+  const sig = t.signal || 'watch';
+  let bC, bT;
+  if (sig === 'hot')   { bC = 'bhot'; bT = 'HOT'; }
+  else if (sig === 'risky') { bC = 'bwrn'; bT = 'RISKY'; }
+  else if (sig === 'rug')   { bC = 'bwrn'; bT = 'RUG?'; }
+  else if (sc >= 60)  { bC = 'bnew'; bT = 'WATCH'; }
+  else                { bC = 'bwt';  bT = 'WATCH'; }
+  const chg  = t.chg24 || 0;
+  const chgS = (chg > 0 ? '+' : '') + chg.toFixed(1) + '%';
+  const chgC = chg > 0 ? 'cup' : chg < 0 ? 'cdn' : 'cv dm';
+  return `<div class="trow cols${selIdx === i ? ' sel' : ''}" data-i="${i}">
+    <div class="tokw">
+      <div class="tokav ${pc}"><span class="ini">${t.symbol.slice(0,2)}</span></div>
+      <div>
+        <div class="tname">${esc(t.name)}</div>
+        <div class="tsym">$${esc(t.symbol)}</div>
+        <div class="tsrc">${(t.cat||'other').toUpperCase()}</div>
+      </div>
+    </div>
+    <div class="cv"><span class="bdg ${bC}">${bT}</span></div>
+    <div class="cv g">$${fmt(t.mc)}</div>
+    <div class="cv ${chgC}">${chgS}</div>
+    <div class="cv">$${fmt(t.vol)}</div>
+    <div class="cv">
+      <div class="scw">
+        <div class="scbg"><div class="scf" style="width:${sc}%;background:${scC}"></div></div>
+        <div class="scn" style="color:${scC}">${sc}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ── DETAIL ── */
+function showDet(i, list) {
+  selIdx = i;
+  document.querySelectorAll('.trow').forEach((r,j) => r.classList.toggle('sel', j === i));
+  const t = list[i]; if (!t) return;
+  const pc = 'p' + (i % 8);
+  const sc = t.score || 0;
+  const scC = sc >= 75 ? '#00ff88' : sc >= 55 ? '#f7b731' : '#9ab8cc';
+  const chg = t.chg24 || 0;
+
+  const sigs = [];
+  if (t.mc > 100000000) sigs.push({c:'g', t:'Nagy market cap ($'+fmt(t.mc)+')'});
+  else if (t.mc < 1000000) sigs.push({c:'y', t:'Kis market cap — magas kockázat'});
+  if (t.vol > t.mc * 0.1) sigs.push({c:'g', t:'Magas forgalom a MC arányában'});
+  if (chg > 15)  sigs.push({c:'g', t:'Erős emelkedés 24h (+'+chg.toFixed(1)+'%)'});
+  if (chg < -15) sigs.push({c:'r', t:'Esés 24h ('+chg.toFixed(1)+'%)'});
+  if (t.cat === 'meme') sigs.push({c:'y', t:'Meme coin — magas volatilitás'});
+  if (t.signal === 'hot') sigs.push({c:'g', t:'AI: HOT signal — erős momentum'});
+  if (t.signal === 'rug') sigs.push({c:'r', t:'AI: Rug pull kockázat!'});
+
+  const dp = document.getElementById('dp');
+  dp.innerHTML = `
+    <div class="dptop">
+      <div class="dpav ${pc}"><span class="ini">${t.symbol.slice(0,2)}</span></div>
+      <div style="flex:1;min-width:0">
+        <div class="dpname">${esc(t.name)} <span style="font-size:12px;color:var(--tx2);font-weight:400">$${esc(t.symbol)}</span></div>
+        <div class="dpmeta">
+          Scout: <span style="color:${scC};font-weight:700">${sc}/100</span> ·
+          <span style="color:var(--am)">${t.pot}</span> ·
+          24h: <span style="color:${chg>=0?'var(--g)':'var(--rd)'}">${chg>=0?'+':''}${chg.toFixed(1)}%</span> ·
+          ${t.cat.toUpperCase()}
+        </div>
+      </div>
+    </div>
+    <div class="dpgrid">
+      <div class="dpst"><div class="dpsl">Market cap</div><div class="dpsv" style="color:var(--g)">$${fmt(t.mc)}</div></div>
+      <div class="dpst"><div class="dpsl">Volume 24h</div><div class="dpsv">$${fmt(t.vol)}</div></div>
+      <div class="dpst"><div class="dpsl">Ár</div><div class="dpsv">$${t.price < 0.01 ? t.price.toFixed(8) : t.price.toFixed(4)}</div></div>
+      <div class="dpst"><div class="dpsl">Scout pont</div><div class="dpsv" style="color:${scC}">${sc}/100</div></div>
+    </div>
+    ${t.reason ? `<div class="aibox"><strong>AI ELEMZÉS //</strong> ${esc(t.reason)}</div>` : ''}
+    <div class="dprow">
+      <div>
+        <div class="dpsec">Jelzők</div>
+        <ul class="siglist">${sigs.map(s=>`<li><span class="sdot s${s.c}"></span>${s.t}</li>`).join('')}</ul>
+      </div>
+      <div>
+        <div class="dpsec">Potenciál</div>
+        <div class="dpst" style="margin-bottom:6px"><div class="dpsl">Becsült hozam</div><div class="dpsv" style="color:var(--am)">${t.pot}</div></div>
+        <div class="dpst"><div class="dpsl">Kockázat</div><div class="dpsv" style="font-size:11px">${t.signal==='rug'?'MAGAS':t.signal==='risky'?'KÖZEPES':t.signal==='hot'?'MÉRSÉKELT':'NORMÁL'}</div></div>
+      </div>
+    </div>
+    <div class="dpacts">
+      <a href="${t.cgUrl}" target="_blank" class="dpa">COINGECKO →</a>
+      <a href="${t.twUrl}" target="_blank" class="dpa">X KERESÉS →</a>
+      <a href="https://dexscreener.com/solana?q=${encodeURIComponent(t.name)}" target="_blank" class="dpa">DEXSCREENER →</a>
+      <button class="dpa pri" onclick="deepAI('${esc(t.name)}','${esc(t.symbol)}',${sc},'${t.pot}',${Math.round(t.mc)},${Math.round(t.vol)},${chg.toFixed(1)})">MÉLYEBB ELEMZÉS →</button>
+    </div>`;
+  dp.classList.add('on');
+  dp.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  term(`${t.name} · mc:$${fmt(t.mc)} · 24h:${chg>=0?'+':''}${chg.toFixed(1)}% · scout:${sc}/100`);
+}
+
+/* ── STATS ── */
+function updateStats() {
+  const list = getList();
+  set('sv0', list.length); set('st0', tokens.length);
+  if (!list.length) return;
+  const hot = list.filter(t => t.score >= 75).length;
+  const avg = Math.round(list.reduce((a,t) => a + t.score, 0) / list.length);
+  const best = list.reduce((a,b) => a.score > b.score ? a : b);
+  const best24 = list.reduce((a,b) => a.chg24 > b.chg24 ? a : b);
+  set('sv1', '$' + best.symbol); set('sv1b', best.pot || '');
+  set('sv2', avg); set('sv3', hot); set('st1', hot); set('st2', avg);
+  set('sv4', (best24.chg24>0?'+':'') + best24.chg24.toFixed(1) + '%');
+  set('sv4b', best24.symbol);
+}
+
+/* ── LOADING ── */
+function showLoad() {
+  const sb = document.getElementById('stBox');
+  if (sb) {
+    sb.style.display = '';
+    sb.innerHTML = `<div class="bars">${Array(8).fill('<div class="bar"></div>').join('')}</div><div class="state-txt" style="margin-top:12px">Claude AI web search fut...<br><span style="color:var(--tx3);font-size:10px">Ez 10-20 másodpercet vehet igénybe</span></div>`;
+  }
+  document.getElementById('tokList').querySelectorAll('.trow').forEach(r => r.remove());
+}
+
+/* ── CLEAR ── */
+function clearAll() {
+  tokens = []; selIdx = -1;
+  const dp = document.getElementById('dp'); if (dp) dp.classList.remove('on');
+  document.getElementById('tokList').querySelectorAll('.trow').forEach(r => r.remove());
+  const sb = document.getElementById('stBox');
+  if (sb) {
+    sb.style.display = '';
+    sb.innerHTML = `<div class="state-ico">◈</div><div class="state-txt">Kattints a <em>▶ SZKENNELÉS</em> gombra.</div>`;
+  }
+  ['sv0','sv2','sv3','st0','st1','st2'].forEach(id => set(id, '–'));
+  setBadge('off', 'OFFLINE');
+  term('lista törölve');
+}
+
+/* ── HELPERS ── */
+function set(id, v)   { const e = document.getElementById(id); if (e) e.textContent = v; }
+function term(m)      { const e = document.getElementById('termTxt'); if (e) e.textContent = m; }
+function esc(s)       { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(n)       { if (!n && n!==0) return '–'; if (n>=1e9) return (n/1e9).toFixed(1)+'B'; if (n>=1e6) return (n/1e6).toFixed(1)+'M'; if (n>=1e3) return (n/1e3).toFixed(1)+'k'; return Math.round(n).toString(); }
+function deepAI(name, sym, score, pot, mc, vol, chg) {
+  const q = `Részletes befektetési elemzés — Solana token:\n\nNév: ${name} ($${sym})\nScout: ${score}/100 | Potenciál: ${pot}\nMarket cap: $${fmt(mc)} | Volume: $${fmt(vol)} | 24h: ${chg}%\n\n1. X/Twitter közösség és sentiment\n2. Tokenomika és kockázatok\n3. Hasonló projektek teljesítménye\n4. Belépési stratégia és stop-loss\n5. Végső ajánlás`;
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(q), '_blank');
+}
+</script>
+</body>
+</html>
